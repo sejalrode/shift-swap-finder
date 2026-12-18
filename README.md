@@ -1,12 +1,12 @@
 # Shift Swap Finder
 
-Shift Swap Finder helps a café team exchange shifts while keeping each shift covered. Staff record the shift they can give up and the shifts they can take. The app finds valid trades among two or three employees, previews the new assignments, and records each approved swap.
+Shift Swap Finder helps the team at **The Cozy Cup**, a fictional café, exchange shifts while keeping each shift covered. Staff record the shift they can give up and the shifts they can take. The app finds valid trades among two or three employees, previews the new assignments, and records each approved swap.
 
 ![Weekly roster preview showing a proposed three-person swap](docs/shift-swap-demo.jpg)
 
 ## Features
 
-- View a responsive weekly roster and offer a shift directly from the board.
+- Open The Cozy Cup’s weekly roster and offer a shift directly from the board.
 - Review or withdraw open requests from the Requests view.
 - Find two- and three-person swaps and see current and proposed assignments on the same roster.
 - Confirm agreement, apply a swap, and review its history.

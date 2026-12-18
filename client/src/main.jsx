@@ -136,18 +136,23 @@ function App() {
   const shift = id => roster.shifts.find(item => item.id === id)
 
   return <>
-    <header className="top"><div className="wrap top-inner">
-      <div className="brand">
-        <span className="brand-icon"><ArrowLeftRight size={22} strokeWidth={2.5} aria-hidden="true" /></span>
-        Shift Swap Finder
+    <header className="cafe-header">
+      <div className="wrap cafe-header-inner">
+        <div className="cafe-brand">
+          <span className="cafe-mark"><Coffee size={31} strokeWidth={1.65} aria-hidden="true" /></span>
+          <div>
+            <p className="cafe-purpose">Staff scheduling</p>
+            <h1>The Cozy Cup</h1>
+          </div>
+        </div>
+        <span className="demo-label">Demo roster</span>
       </div>
-      <div className="team"><Coffee size={17} aria-hidden="true" /> Juniper Café <span>Demo roster</span></div>
-    </div></header>
+    </header>
 
-    <main className="wrap">
+    <main className="wrap" aria-labelledby="roster-heading">
       <div className="page-heading">
         <div>
-          <h1>Weekly roster</h1>
+          <h2 id="roster-heading">Weekly roster</h2>
           <p className="subheading">Find a shift swap and review who’ll cover each day.</p>
         </div>
         <button type="button" className="primary" disabled={!roster || busy || allShiftsRequested}
