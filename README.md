@@ -2,7 +2,11 @@
 
 Shift Swap Finder helps the team at **The Cozy Cup**, a fictional café, exchange shifts while keeping each shift covered. Staff record the shift they can give up and the shifts they can take. The app finds valid trades among two or three employees, previews the new assignments, and records each approved swap.
 
-![Weekly roster preview showing a proposed three-person swap](docs/shift-swap-demo.jpg)
+## 60-second walkthrough
+
+See the third request complete a swap that the first two requests alone couldn’t make. The walkthrough shows the proposed roster, approval, and the saved history after a refresh.
+
+![Captioned walkthrough of a three-person shift swap, from the third request through approval and saved history](docs/shift-swap-walkthrough.gif)
 
 ## Features
 
@@ -41,7 +45,9 @@ npm run server
 
 In a second terminal from the project root, run `npm run dev` and open [http://localhost:5173](http://localhost:5173). To serve the built application locally, stop the development API, run `npm run build` and `npm start`, then open [http://localhost:4000](http://localhost:4000).
 
-## Demo
+## Try the demo
+
+[View the roster preview screenshot](docs/shift-swap-demo.jpg).
 
 Choose **Offer shift** on the roster and create these three requests.
 
