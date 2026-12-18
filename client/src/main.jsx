@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ArrowLeftRight, ArrowRight, CalendarDays, Check, Coffee, History, Plus, X } from 'lucide-react'
 import { api } from './api.js'
-import { day, RosterBoard, SwapMatches } from './RosterBoard.jsx'
+import { day, shiftHours, shiftRole, RosterBoard, SwapMatches } from './RosterBoard.jsx'
 import './style.css'
 
 const people = ['Asha', 'Neha', 'Riya', 'Dev', 'Mira']
@@ -30,10 +30,12 @@ function Modal({ title, onClose, children }) {
   </dialog>
 }
 
-function RequestForm({ shifts, requests, initialShift, onSubmit, busy, error }) {
+function RequestForm({ shifts, staff, requests, initialShift, onSubmit, busy, error }) {
   const available = shifts.filter(shift => !requests.some(request => request.offeredShiftId === shift.id))
   const [offered, setOffered] = useState(initialShift || available[0]?.id || '')
   const [choices, setChoices] = useState([])
+  const employee = shifts.find(shift => shift.id === offered)?.employee
+  const qualifications = staff?.find(person => person.name === employee)?.qualifications
   return <form onSubmit={event => {
     event.preventDefault()
     onSubmit({ offeredShiftId: offered, acceptableShiftIds: choices })
@@ -44,16 +46,17 @@ function RequestForm({ shifts, requests, initialShift, onSubmit, busy, error }) 
         setOffered(event.target.value)
         setChoices([])
       }}>
-        {available.map(shift => <option key={shift.id} value={shift.id}>{shift.employee} · {day(shift.date)}</option>)}
+        {available.map(shift => <option key={shift.id} value={shift.id}>{shift.employee} · {day(shift.date)} · {shiftHours(shift)}</option>)}
       </select>
     </label>
+    {qualifications && <p className="qualifications">Qualified for {qualifications.join(' · ')}</p>}
     <fieldset>
-      <legend>Shifts this person can work</legend>
-      {shifts.filter(shift => shift.id !== offered).map(shift => <label className="check-row" key={shift.id}>
+      <legend>Shifts this person is willing to take</legend>
+      {shifts.filter(shift => shift.employee !== employee).map(shift => <label className="check-row" key={shift.id}>
         <input type="checkbox" checked={choices.includes(shift.id)} onChange={event => setChoices(
           event.target.checked ? [...choices, shift.id] : choices.filter(id => id !== shift.id),
         )} />
-        <span>{day(shift.date)}</span>
+        <span>{day(shift.date)} <small>{shiftHours(shift)} · {shiftRole(shift)}</small></span>
         <span className="muted">{shift.employee}</span>
       </label>)}
     </fieldset>
@@ -63,14 +66,17 @@ function RequestForm({ shifts, requests, initialShift, onSubmit, busy, error }) 
 }
 
 function Moves({ moves, shifts }) {
-  const label = id => day(shifts.find(shift => shift.id === id).date)
+  const label = id => {
+    const shift = shifts.find(item => item.id === id)
+    return <span>{day(shift.date)}<small>{shiftRole(shift)} · {shiftHours(shift)}</small></span>
+  }
   return <ul className="moves">
     {moves.map(move => <li key={move.from}>
       <Avatar name={move.employee} />
       <strong>{move.employee}</strong>
-      <span>{label(move.from)}</span>
+      {label(move.from)}
       <ArrowRight size={15} aria-hidden="true" />
-      <span>{label(move.to)}</span>
+      {label(move.to)}
     </li>)}
   </ul>
 }
@@ -86,6 +92,7 @@ function App() {
   const [error, setError] = useState('')
   const boardView = useRef(null)
   const preview = roster?.matches.find(match => match.id === previewId)
+  const blockedCount = roster?.matches.filter(match => match.blockers.length).length ?? 0
   const allShiftsRequested = roster?.requests.length === roster?.shifts.length
 
   async function refresh() {
@@ -153,7 +160,7 @@ function App() {
       <div className="page-heading">
         <div>
           <h2 id="roster-heading">Weekly roster</h2>
-          <p className="subheading">Find a shift swap and review who’ll cover each day.</p>
+          <p className="subheading">Compare swaps for role coverage and scheduling conflicts.</p>
         </div>
         <button type="button" className="primary" disabled={!roster || busy || allShiftsRequested}
           onClick={() => openRequest()}><Plus size={19} aria-hidden="true" /> New request</button>
@@ -172,17 +179,18 @@ function App() {
             </button>)}
           </nav>
           {roster.matches.length > 0 && <span className="match-count" aria-live="polite">
-            <ArrowLeftRight size={15} aria-hidden="true" />{roster.matches.length} {roster.matches.length === 1 ? 'match' : 'matches'}
+            <ArrowLeftRight size={15} aria-hidden="true" />{roster.matches.length - blockedCount} ready · {blockedCount} blocked
           </span>}
         </div>
 
         {tab === 'Roster' && <div className="board-view" ref={boardView} tabIndex={-1} aria-label="Weekly shift board">
+          {!preview && <SwapMatches roster={roster} busy={busy} onPreview={openPreview} />}
           <RosterBoard roster={roster} preview={preview} busy={busy} onRequest={openRequest} />
-          <SwapMatches roster={roster} preview={preview} busy={busy} confirmed={confirmed}
-            onConfirm={setConfirmed} onPreview={openPreview} onCancel={() => setPreviewId(null)}
+          {preview && <SwapMatches preview={preview} busy={busy} confirmed={confirmed}
+            onConfirm={setConfirmed} onCancel={() => setPreviewId(null)}
             onApply={() => change('swaps', 'POST', {
               matchId: preview.id, revision: roster.revision, confirmed,
-            }, 'Swap applied. The roster has been updated.')} />
+            }, 'Swap applied. The roster has been updated.')} />}
         </div>}
 
         {tab === 'Requests' && <section className="detail-panel" aria-labelledby="requests-heading">
@@ -193,7 +201,10 @@ function App() {
             return <li className="request" key={request.id}>
               <Avatar name={offered.employee} />
               <div><strong>{offered.employee} · {day(offered.date)}</strong>
-                <small>Can work {request.acceptableShiftIds.map(id => day(shift(id).date)).join(' or ')}</small></div>
+                <small>Willing to take {request.acceptableShiftIds.map(id => {
+                  const option = shift(id)
+                  return `${day(option.date)} ${shiftHours(option)} (${shiftRole(option)})`
+                }).join(' or ')}</small></div>
               <button type="button" className="secondary" disabled={busy} onClick={() => change(
                 `requests/${request.id}`, 'DELETE', undefined, 'Request withdrawn.',
               )}>Withdraw</button>
@@ -214,7 +225,7 @@ function App() {
     </main>
 
     {requestShift !== null && <Modal title="New swap request" onClose={() => setRequestShift(null)}>
-      <RequestForm shifts={roster.shifts} requests={roster.requests} initialShift={requestShift}
+      <RequestForm shifts={roster.shifts} staff={roster.staff} requests={roster.requests} initialShift={requestShift}
         busy={busy} error={error} onSubmit={data => change(
           'requests', 'POST', data, 'Swap request created.',
         )} />

@@ -1,12 +1,13 @@
 import express from 'express'
 import { randomUUID } from 'node:crypto'
-import { findMatches } from './matching.js'
+import { reviewMatches } from './eligibility.js'
 import { rosterId } from './roster.js'
 
 class ApiError extends Error {
-  constructor(status, message) {
+  constructor(status, message, blockers) {
     super(message)
     this.status = status
+    this.blockers = blockers
   }
 }
 
@@ -33,7 +34,7 @@ export function createApp(rosters, staticDir) {
   }
 
   function rosterView(roster) {
-    return { ...roster, matches: findMatches(roster.shifts, roster.requests) }
+    return { ...roster, matches: reviewMatches(roster) }
   }
 
   api.get('/roster', async (_req, res) => {
@@ -48,10 +49,11 @@ export function createApp(rosters, staticDir) {
     }
 
     const roster = await getRoster()
-    const knownIds = new Set(roster.shifts.map(shift => shift.id))
-    if (!knownIds.has(offeredShiftId)
-      || acceptableShiftIds.some(id => id === offeredShiftId || !knownIds.has(id))) {
-      throw new ApiError(400, 'Choose different shifts from this roster.')
+    const shiftsById = new Map(roster.shifts.map(shift => [shift.id, shift]))
+    const offered = shiftsById.get(offeredShiftId)
+    if (!offered || acceptableShiftIds.some(id => !shiftsById.has(id)
+      || shiftsById.get(id).employee === offered.employee)) {
+      throw new ApiError(400, 'Choose shifts assigned to someone else on this roster.')
     }
     if (roster.requests.some(request => request.offeredShiftId === offeredShiftId)) {
       throw new ApiError(409, 'This shift already has an open swap request.')
@@ -77,7 +79,7 @@ export function createApp(rosters, staticDir) {
 
   api.get('/matches', async (_req, res) => {
     const roster = await getRoster()
-    res.json({ revision: roster.revision, matches: findMatches(roster.shifts, roster.requests) })
+    res.json({ revision: roster.revision, matches: reviewMatches(roster) })
   })
 
   api.post('/swaps', async (req, res) => {
@@ -90,8 +92,9 @@ export function createApp(rosters, staticDir) {
     if (revision !== roster.revision) {
       throw new ApiError(409, 'The roster changed. Refresh the matches and review the swap again.')
     }
-    const match = findMatches(roster.shifts, roster.requests).find(candidate => candidate.id === matchId)
+    const match = reviewMatches(roster).find(candidate => candidate.id === matchId)
     if (!match) throw new ApiError(409, 'This swap is no longer available.')
+    if (match.blockers.length) throw new ApiError(409, match.blockers[0].message, match.blockers)
 
     const assignments = new Map(match.moves.map(move => [move.to, move.employee]))
     const shifts = roster.shifts.map(shift => assignments.has(shift.id)
@@ -110,7 +113,10 @@ export function createApp(rosters, staticDir) {
   if (staticDir) app.use(express.static(staticDir))
 
   app.use((error, _req, res, _next) => {
-    if (error instanceof ApiError) return res.status(error.status).json({ error: error.message })
+    if (error instanceof ApiError) {
+      const details = error.blockers ? { blockers: error.blockers } : {}
+      return res.status(error.status).json({ error: error.message, ...details })
+    }
     if (error.type === 'entity.parse.failed') return res.status(400).json({ error: 'Send valid JSON.' })
     if (error.type === 'entity.too.large') return res.status(413).json({ error: 'Request is too large.' })
     console.error(error)

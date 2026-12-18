@@ -9,6 +9,7 @@ export function findMatches(shifts, requests) {
       const to = shiftsById.get(cycle[(index + 1) % cycle.length].offeredShiftId)
       return { employee: from.employee, from: from.id, to: to.id }
     })
+    if (new Set(moves.map(move => move.employee)).size !== moves.length) return
     const id = moves.map(move => `${move.from}>${move.to}`).sort().join('|')
     matches.set(id, { id, moves })
   }

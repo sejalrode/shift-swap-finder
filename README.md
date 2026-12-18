@@ -1,32 +1,32 @@
 # Shift Swap Finder
 
-Shift Swap Finder helps the team at **The Cozy Cup**, a fictional café, exchange shifts while keeping every shift covered. It can find a three-person exchange when no two employees can trade directly.
+Shift Swap Finder helps the staff at **The Cozy Cup**, a fictional café, exchange shifts while keeping each station covered. The app finds two- and three-person exchanges, checks who is qualified and free to cover each shift, and explains blocked options before a manager approves a swap.
 
-![Weekly roster preview showing the current and proposed assignees for a three-person swap](docs/shift-swap-demo.jpg)
+![The Cozy Cup roster comparing a ready three-person swap with two direct swaps blocked by training and overlapping hours](docs/shift-swap-demo.jpg)
 
 ## Features
 
-- Open The Cozy Cup’s weekly roster and offer a shift directly from the board.
-- Review or withdraw open requests from the Requests view.
-- Find two- and three-person swaps and see current and proposed assignments on the same roster.
-- Confirm agreement, apply a swap, and review its history.
-- Refresh the matches if the roster changes while a swap is under review.
+- View multiple shifts per day and offer a shift directly from the weekly roster.
+- Record shifts an employee is willing to take and withdraw open requests.
+- Compare two- and three-person exchanges with specific reasons for training and schedule conflicts.
+- Preview current and proposed assignments on the roster before confirming a swap.
+- Apply an eligible exchange and review the saved history after refreshing the page.
 
 ## Stack and architecture
 
-React and Vite power the interface. Node.js and Express provide a JSON API. MongoDB stores the demo roster, including its shifts, open requests and swap history, in one versioned document. The API derives matching suggestions from the current roster. The matching function in `server/matching.js` has no database or HTTP dependencies.
+React and Vite power the interface. Node.js and Express provide a JSON API. MongoDB stores staff qualifications, shifts, requests, and swap history in one versioned weekly roster document.
 
-The matcher follows the shifts people are willing to take. It accepts a match if each person in the swap takes the next person's shift and the last person can take the first person's shift. It checks cycles of two and three and removes repeated suggestions based on the proposed assignments.
+The matcher in `server/matching.js` finds closed exchanges based on staff preferences. The checks in `server/eligibility.js` evaluate each proposed assignment against the required role and the shifts each employee would still hold. The API returns an explanation for each blocked option. A shift ending at the exact time another begins is allowed.
 
-The approval endpoint rechecks the match and conditionally updates the roster using the expected revision. Reassigning shifts, closing the used requests, and recording history succeed together. A conflicting approval returns HTTP 409 so the reviewer can get an updated view.
+At approval, Express recomputes the match and coverage checks using the latest roster. A conditional MongoDB update applies the assignments, closes used requests, and saves history together. If two approvals use the same roster revision, the second receives HTTP 409.
 
 | Method and path | Purpose |
 | --- | --- |
-| `GET /api/roster` | Load the roster and its current matches |
+| `GET /api/roster` | Load the roster, available roles, and swap options |
 | `POST /api/requests` | Submit an offered shift and acceptable alternatives |
 | `DELETE /api/requests/:id` | Withdraw an open request |
-| `GET /api/matches` | List matches and the roster revision used to derive them |
-| `POST /api/swaps` | Confirm and apply a match for the expected revision |
+| `GET /api/matches` | List the readiness and blocking reasons for each swap option |
+| `POST /api/swaps` | Recheck and apply an eligible swap for the expected revision |
 
 ## Run locally
 
@@ -35,7 +35,7 @@ Use Node.js 22.12+ and a reachable MongoDB instance. The sample environment file
 ```sh
 npm ci
 cp .env.example .env
-npm run seed
+npm run seed -- --example
 npm run server
 ```
 
@@ -43,22 +43,22 @@ In a second terminal from the project root, run `npm run dev` and open [http://l
 
 ## Try the demo
 
-Start with a fresh seeded roster and create the three requests below. Use **Offer shift** on the relevant day, tick the day the employee can work, and choose **Create request**.
+The example seed opens with three options for Neha’s Tuesday Espresso Bar shift.
 
-| Employee | Shift to offer | Shift they can work |
-| --- | --- | --- |
-| Asha | Monday, Jan 11 | Wednesday, Jan 13 |
-| Neha | Tuesday, Jan 12 | Monday, Jan 11 |
-| Riya | Wednesday, Jan 13 | Tuesday, Jan 12 |
+| Option | Decision shown in the app |
+| --- | --- |
+| Neha and Mira | **Blocked.** Mira is trained on the register, and the Tuesday shift requires Espresso Bar training. |
+| Neha and Dev | **Blocked.** Dev’s Tuesday Shift Lead assignment from 12:00 to 16:00 overlaps the 08:00 to 14:00 espresso shift. |
+| Asha, Neha, and Riya | **Ready.** Every incoming employee is qualified and free for their proposed shift. |
 
-1. **Find the match.** After the first two requests, **Available swaps** shows **No matches yet**. Riya’s request completes the exchange and produces one three-person match.
-2. **Review the changes.** Choose **Preview on roster**. The proposed assignments are **Neha on Monday**, **Riya on Tuesday**, and **Asha on Wednesday**.
-3. **Apply the swap.** Tick **Everyone in this swap has agreed**, then choose **Apply swap**. The roster updates and the three requests are cleared.
-4. **Verify it was saved.** Refresh the page and open **Swap history**. The completed three-person swap should still appear, and the roster should show the updated assignments.
+1. **Review the blocked options.** Choose **Preview on roster** on each one. The affected shift is marked **Blocked**, and the review shows the exact reason.
+2. **Preview the ready swap.** The proposed assignments are **Neha on Monday**, **Riya on Tuesday**, and **Asha on Wednesday**.
+3. **Apply the swap.** Tick **Everyone in this swap has agreed** and choose **Apply swap**. The roster updates, and the three requests used in the exchange close.
+4. **Check the saved history.** Refresh the page and open **Swap history** to see the completed exchange.
 
-![Swap history after reloading the app, showing the completed three-person exchange](docs/shift-swap-history.jpg)
+![Swap history after refresh showing the three saved assignments, with the role and hours for each shift](docs/shift-swap-history.jpg)
 
-To repeat the demo with the original assignments, select a new `MONGODB_DATABASE` and run `npm run seed`.
+The seed command inserts a roster only when the selected database has no demo roster. To repeat the comparison, choose a new `MONGODB_DATABASE` in `.env` and run `npm run seed -- --example` again. Run `npm run seed` to start a fresh database with an empty request list.
 
 ## Tests
 
@@ -68,13 +68,11 @@ npm run test:integration
 npm run build
 ```
 
-The unit suite covers direct swaps, three-person swaps, incomplete chains, duplicate results, and client handling of JSON and HTML responses. The integration suite opens a temporary collection in MongoDB, checks validation and withdrawal, sends two simultaneous approvals, and verifies the stored assignments, open requests, and history.
-
-The browser walkthrough checks that a request opens with the correct shift selected, all three proposed moves appear on the board, approval requires confirmation, and the assigned staff and swap history persist after reloading. The board also reflows to one column at a 390 px viewport.
+The unit suite covers matching, blocked roles, retained shift overlaps, back-to-back shifts, and client errors. The MongoDB integration suite verifies that blocked approvals leave the roster intact and that concurrent approvals can save the eligible exchange only once. The browser demo checks both blocking reasons, the before-and-after roster, mobile layout, and the saved swap history.
 
 ## Known limitations
 
-The prototype uses a shared local demo interface with one fictional team, one week, and one swap-eligible shift per person. The reviewer confirms that the participants agreed outside the app. Individual sign-in, participant approvals, different shift qualifications, and labor scheduling rules are outside the scope of this version.
+The prototype covers one fictional team, one week, and same-day shifts. Staff qualifications are defined in the demo seed. The reviewer confirms agreement on behalf of the participants, and requests represent willingness to trade. Coverage is checked again when a swap is previewed or applied.
 
 ## AI development experience
 
