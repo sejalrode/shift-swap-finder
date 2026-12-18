@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Node.js ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+
+    services:
+      mongodb:
+        image: mongo:8.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'quit(db.adminCommand({ ping: 1 }).ok === 1 ? 0 : 1)'"
+          --health-interval 3s
+          --health-timeout 5s
+          --health-retries 15
+
+    env:
+      MONGODB_URI: mongodb://127.0.0.1:27017
+      MONGODB_DATABASE: shift_swap_ci
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Run MongoDB integration tests
+        run: npm run test:integration
+
+      - name: Build the React app
+        run: npm run build
+
+      - name: Verify the seeded demo starts
+        run: |
+          npm run seed -- --example
+          npm start > "$RUNNER_TEMP/shift-swap.log" 2>&1 &
+          app_pid=$!
+          trap 'kill "$app_pid" 2>/dev/null || true' EXIT
+
+          if ! curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-connrefused \
+            --max-time 3 --output "$RUNNER_TEMP/shift-swap.html" http://127.0.0.1:4000/; then
+            cat "$RUNNER_TEMP/shift-swap.log"
+            exit 1
+          fi
+          grep -q '<title>The Cozy Cup' "$RUNNER_TEMP/shift-swap.html"
+
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict'
+
+          const response = await fetch('http://127.0.0.1:4000/api/matches')
+          assert.equal(response.status, 200)
+          const { matches } = await response.json()
+          assert.equal(matches.length, 3)
+          assert.equal(matches.filter(match => match.blockers.length === 0).length, 1)
+          JS

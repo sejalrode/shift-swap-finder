@@ -1,6 +1,10 @@
 # Shift Swap Finder
 
+[![CI](https://github.com/sejalrode/shift-swap-finder/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sejalrode/shift-swap-finder/actions/workflows/ci.yml)
+
 Shift Swap Finder helps the staff at **The Cozy Cup**, a fictional café, exchange shifts while keeping each station covered. The app finds two- and three-person exchanges, checks who is qualified and free to cover each shift, and explains blocked options before a manager approves a swap.
+
+[Try the demo](#try-the-demo) · [Run locally](#run-locally)
 
 ![The Cozy Cup roster comparing a ready three-person swap with two direct swaps blocked by training and overlapping hours](docs/shift-swap-demo.jpg)
 
@@ -30,7 +34,7 @@ At approval, Express recomputes the match and coverage checks using the latest r
 
 ## Run locally
 
-Use Node.js 22.12+ and a reachable MongoDB instance. The sample environment file expects MongoDB at `127.0.0.1:27017`. Set `MONGODB_URI` if using a different connection and keep the development API on port 4000 for the default Vite proxy.
+Use Node.js 22.12+ and a reachable MongoDB instance. The sample environment file expects MongoDB at `127.0.0.1:27017`. Set `MONGODB_URI` if using a different connection.
 
 ```sh
 git clone https://github.com/sejalrode/shift-swap-finder.git
@@ -38,10 +42,13 @@ cd shift-swap-finder
 npm ci
 cp .env.example .env
 npm run seed -- --example
-npm run server
+npm run build
+npm start
 ```
 
-In a second terminal from the project root, run `npm run dev` and open [http://localhost:5173](http://localhost:5173). To serve the built application locally, stop the development API, run `npm run build` and `npm start`, then open [http://localhost:4000](http://localhost:4000).
+Open [http://localhost:4000](http://localhost:4000) for the seeded demo.
+
+For development with live reload, run `npm run server` and `npm run dev` in separate terminals and open [http://localhost:5173](http://localhost:5173). The default Vite proxy forwards API calls to port 4000.
 
 ## Try the demo
 
@@ -69,6 +76,8 @@ npm test
 npm run test:integration
 npm run build
 ```
+
+GitHub Actions checks Node.js 22 and 24 against MongoDB 8. It runs the test suites, builds the frontend, and starts the seeded demo to verify that one swap is ready and two are blocked. [View the CI runs](https://github.com/sejalrode/shift-swap-finder/actions/workflows/ci.yml).
 
 The unit suite covers matching, blocked roles, retained shift overlaps, back-to-back shifts, and client errors. The MongoDB integration suite verifies that blocked approvals leave the roster intact and that concurrent approvals can save the eligible exchange only once. The browser demo checks both blocking reasons, the before-and-after roster, mobile layout, and the saved swap history.
 
