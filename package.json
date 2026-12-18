@@ -10,7 +10,7 @@
     "seed": "node --env-file-if-exists=.env server/seed.js",
     "build": "vite build",
     "start": "NODE_ENV=production node --env-file-if-exists=.env server/index.js",
-    "test": "node --test test/matching.test.js",
+    "test": "node --test test/matching.test.js test/client-api.test.js",
     "test:integration": "node --env-file-if-exists=.env --test test/api.test.js"
   },
   "dependencies": {

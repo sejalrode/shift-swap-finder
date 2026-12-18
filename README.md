@@ -60,7 +60,7 @@ npm run test:integration
 npm run build
 ```
 
-The unit suite covers direct swaps, three-person swaps, incomplete chains, and duplicate results. The integration suite opens a temporary collection in MongoDB, checks validation and withdrawal, sends two simultaneous approvals, and verifies the stored assignments, open requests, and history.
+The unit suite covers direct swaps, three-person swaps, incomplete chains, duplicate results, and client handling of JSON and HTML responses. The integration suite opens a temporary collection in MongoDB, checks validation and withdrawal, sends two simultaneous approvals, and verifies the stored assignments, open requests, and history.
 
 ## Known limitations
 
@@ -68,11 +68,11 @@ The prototype uses a shared local demo interface with one fictional team, one we
 
 ## AI development experience
 
-I used the CodeZero VS Code extension to review the matching logic, approval safeguards, and test coverage.
+I used the CodeZero VS Code extension to review the matching logic, approval safeguards, and client-side error handling.
 
 | Activity | CodeZero feedback | Independent check | Outcome |
 | --- | --- | --- | --- |
 | Review the two- and three-person matcher in `server/matching.js` and `test/matching.test.js` | Explained how sorted assignments deduplicate matches and suggested that a particular set of requests could produce an invalid three-person swap. | Ran the exact proposed inputs against the matcher and traced the loop over the second participant's acceptable shifts. The matcher returned two valid direct swaps and zero three-person swaps. | Added the example as a regression test and verified that it passes with `npm test`. |
 | Review concurrency and failure handling in `server/app.js` and `test/api.test.js` | Traced both revision checks and identified an uncovered path where the revision is current but the requested match no longer exists. | Submitted the previously applied match ID with the current revision. The Express API returned HTTP 409 with the unavailable-match message, and the MongoDB roster, revision, and history matched the saved state. | Added the case to the MongoDB integration suite and verified it passes. |
 
-Two CodeZero activities are documented so far. The assessment asks for three to five.
+| Debug error feedback in the React request form | Identified that parsing an HTML error response as JSON exposed a parser error in the UI and lost the HTTP status. Suggested a friendly fallback that retains the status. | Set up a local test server to return an HTML HTTP 502 response. Submitted a request in the browser before and after the fix and checked that the form stayed open for retry. | The form now displays “The request failed. Please try again.” Added unit tests to verify status preservation, JSON error messages, and successful JSON responses. |

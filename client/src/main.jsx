@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ArrowDownUp, ArrowRight, CalendarDays, Check, ChevronRight, Clock3, History, Plus, X } from 'lucide-react'
+import { api } from './api.js'
 import './style.css'
 
 const date = (value, options) => new Intl.DateTimeFormat('en', { ...options, timeZone: 'UTC' })
@@ -12,19 +13,6 @@ const tabs = [
   { label: 'Requests', Icon: ArrowDownUp },
   { label: 'Swap history', Icon: History },
 ]
-
-async function api(path, method = 'GET', body) {
-  const response = await fetch(`/api/${path}`, {
-    method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  })
-  const data = await response.json()
-  if (!response.ok) {
-    throw Object.assign(new Error(data.error ?? 'The request failed.'), { status: response.status })
-  }
-  return data
-}
 
 function Avatar({ name }) {
   return <span aria-hidden="true" className={`avatar tone-${Math.max(0, people.indexOf(name))}`}>{name[0]}</span>
