@@ -23,6 +23,16 @@ test('ignores incomplete chains and unrequested shifts', () => {
   assert.deepEqual(findMatches(shifts, [request('mon', 'tue'), request('tue', 'fri')]), [])
 })
 
+test('finds direct swaps without extending them into an invalid three-person cycle', () => {
+  const matches = findMatches(shifts, [
+    request('mon', 'tue', 'wed'), request('tue', 'mon'), request('wed', 'mon'),
+  ])
+  assert.deepEqual(matches.map(match => match.id), [
+    'mon>tue|tue>mon',
+    'mon>wed|wed>mon',
+  ])
+})
+
 test('keeps both valid three-person arrangements distinct', () => {
   const matches = findMatches(shifts, [
     request('mon', 'tue', 'wed'), request('tue', 'mon', 'wed'), request('wed', 'mon', 'tue'),

@@ -68,4 +68,10 @@ The prototype uses a shared local demo interface with one fictional team, one we
 
 ## AI development experience
 
-The Code0 extension was installed, but no development activities have been verified in the extension. Record 3–5 activities completed in the VS Code extension, including the task, what Code0 suggested, what you independently checked, and the outcome. Suggested tasks include reviewing the roster model, the matching algorithm, concurrent approval handling, and the test coverage.
+I used the CodeZero VS Code extension to review the matching logic and its tests.
+
+| Activity | CodeZero feedback | Independent check | Outcome |
+| --- | --- | --- | --- |
+| Review the two- and three-person matcher in `server/matching.js` and `test/matching.test.js` | Explained how sorted assignments deduplicate matches and suggested that a particular set of requests could produce an invalid three-person swap. | Ran the exact proposed inputs against the matcher and traced the loop over the second participant's acceptable shifts. The matcher returned two valid direct swaps and zero three-person swaps. | Added the example as a regression test and verified that it passes with `npm test`. |
+
+One CodeZero activity is documented so far. The assessment asks for three to five.
