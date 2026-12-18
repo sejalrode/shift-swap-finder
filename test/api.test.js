@@ -57,7 +57,16 @@ test('request and approval workflow against MongoDB', async t => {
   assert.equal(saved.requests.length, 0)
   assert.deepEqual(saved.shifts.map(shift => shift.employee), ['Neha', 'Riya', 'Asha', 'Dev', 'Mira'])
   assert.equal((await call('roster')).body.history[0].id, saved.history[0].id)
-  assert.deepEqual((await call('matches')).body.matches, [])
+  await t.test('rejects a missing match even with the current roster revision', async () => {
+    const current = await call('matches')
+    assert.equal(current.status, 200)
+    assert.deepEqual(current.body.matches, [])
+
+    const unavailable = await call('swaps', 'POST', { ...approval, revision: current.body.revision })
+    assert.equal(unavailable.status, 409)
+    assert.deepEqual(unavailable.body, { error: 'This swap is no longer available.' })
+    assert.deepEqual(await collection.findOne({ _id: rosterId }), saved)
+  })
 
   const opened = await call('requests', 'POST', { offeredShiftId: 'thu', acceptableShiftIds: ['fri'] })
   const [withdrawn] = opened.body.requests
