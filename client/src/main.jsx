@@ -1,16 +1,14 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ArrowDownUp, ArrowRight, CalendarDays, Check, ChevronRight, Clock3, History, Plus, X } from 'lucide-react'
+import { ArrowLeftRight, ArrowRight, CalendarDays, Check, Coffee, History, Plus, X } from 'lucide-react'
 import { api } from './api.js'
+import { day, RosterBoard, SwapMatches } from './RosterBoard.jsx'
 import './style.css'
 
-const date = (value, options) => new Intl.DateTimeFormat('en', { ...options, timeZone: 'UTC' })
-  .format(new Date(value))
-const day = value => date(value, { weekday: 'short', month: 'short', day: 'numeric' })
 const people = ['Asha', 'Neha', 'Riya', 'Dev', 'Mira']
 const tabs = [
   { label: 'Roster', Icon: CalendarDays },
-  { label: 'Requests', Icon: ArrowDownUp },
+  { label: 'Requests', Icon: ArrowLeftRight },
   { label: 'Swap history', Icon: History },
 ]
 
@@ -20,7 +18,7 @@ function Avatar({ name }) {
 
 function Modal({ title, onClose, children }) {
   const dialog = useRef(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     dialog.current.showModal()
   }, [])
   return <dialog ref={dialog} aria-labelledby="dialog-title" onCancel={onClose}>
@@ -32,9 +30,9 @@ function Modal({ title, onClose, children }) {
   </dialog>
 }
 
-function RequestForm({ shifts, requests, onSubmit, busy, error }) {
+function RequestForm({ shifts, requests, initialShift, onSubmit, busy, error }) {
   const available = shifts.filter(shift => !requests.some(request => request.offeredShiftId === shift.id))
-  const [offered, setOffered] = useState(available[0]?.id ?? '')
+  const [offered, setOffered] = useState(initialShift || available[0]?.id || '')
   const [choices, setChoices] = useState([])
   return <form onSubmit={event => {
     event.preventDefault()
@@ -80,11 +78,15 @@ function Moves({ moves, shifts }) {
 function App() {
   const [roster, setRoster] = useState(null)
   const [tab, setTab] = useState('Roster')
-  const [dialog, setDialog] = useState(null)
+  const [requestShift, setRequestShift] = useState(null)
+  const [previewId, setPreviewId] = useState(null)
   const [confirmed, setConfirmed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
+  const boardView = useRef(null)
+  const preview = roster?.matches.find(match => match.id === previewId)
+  const allShiftsRequested = roster?.requests.length === roster?.shifts.length
 
   async function refresh() {
     setRoster(await api('roster'))
@@ -94,6 +96,10 @@ function App() {
     refresh().catch(failure => setError(failure.message))
   }, [])
 
+  useEffect(() => {
+    if (previewId && tab === 'Roster') boardView.current?.focus()
+  }, [previewId, tab])
+
   async function change(path, method, body, message) {
     setBusy(true)
     setError('')
@@ -101,12 +107,14 @@ function App() {
     try {
       const updated = await api(path, method, body)
       setRoster(updated)
-      setDialog(null)
+      setRequestShift(null)
+      setPreviewId(null)
       setNotice(message)
     } catch (failure) {
       setError(failure.message)
       if (failure.status === 409) {
-        setDialog(null)
+        setRequestShift(null)
+        setPreviewId(null)
         try { await refresh() } catch { /* Keep the original conflict visible. */ }
       }
     } finally {
@@ -114,104 +122,97 @@ function App() {
     }
   }
 
-  function openDialog(next) {
+  function openRequest(shiftId = '') {
     setError('')
-    setConfirmed(false)
-    setDialog(next)
+    setRequestShift(shiftId)
   }
 
-  const matches = roster?.matches ?? []
+  function openPreview(matchId) {
+    setError('')
+    setConfirmed(false)
+    setPreviewId(matchId)
+  }
+
   const shift = id => roster.shifts.find(item => item.id === id)
+
   return <>
     <header className="top"><div className="wrap top-inner">
-      <div className="brand"><span className="brand-icon"><ArrowDownUp size={20} /></span>Shift Swap Finder</div>
-      <span className="team">Juniper Café <span>·</span> Demo roster</span>
+      <div className="brand">
+        <span className="brand-icon"><ArrowLeftRight size={22} strokeWidth={2.5} aria-hidden="true" /></span>
+        Shift Swap Finder
+      </div>
+      <div className="team"><Coffee size={17} aria-hidden="true" /> Juniper Café <span>Demo roster</span></div>
     </div></header>
+
     <main className="wrap">
       <div className="page-heading">
-        <div><h1>Weekly roster</h1>
-          <p className="subheading"><CalendarDays size={16} /> January 11–17, 2027</p></div>
-        <button className="primary" disabled={!roster || busy || roster.requests.length === roster.shifts.length}
-          onClick={() => openDialog('request')}><Plus size={18} /> New request</button>
+        <div>
+          <h1>Weekly roster</h1>
+          <p className="subheading">Find a shift swap and review who’ll cover each day.</p>
+        </div>
+        <button type="button" className="primary" disabled={!roster || busy || allShiftsRequested}
+          onClick={() => openRequest()}><Plus size={19} aria-hidden="true" /> New request</button>
       </div>
 
-      {notice && <p className="notice" role="status"><Check size={17} />{notice}</p>}
-      {error && !dialog && <p className="error" role="alert">{error}</p>}
+      {notice && <p className="notice" role="status"><Check size={17} aria-hidden="true" />{notice}</p>}
+      {error && requestShift === null && <p className="error" role="alert">{error}</p>}
       {!roster ? <p role="status">{error ? 'Roster unavailable.' : 'Loading roster…'}</p> : <>
-        <div className="stats">
-          <div><span>Scheduled shifts</span><strong>{roster.shifts.length}</strong></div>
-          <div><span>Open requests</span><strong>{roster.requests.length}</strong></div>
-          <div><span>Available swaps</span><strong>{matches.length}</strong></div>
+        <div className="workspace-heading">
+          <nav aria-label="Roster views" className="tabs">
+            {tabs.map(({ label, Icon }) => <button type="button" key={label}
+              aria-current={tab === label ? 'page' : undefined} onClick={() => setTab(label)}>
+              <Icon size={17} aria-hidden="true" />{label}
+              {label === 'Requests' && roster.requests.length > 0
+                && <span className="request-count">{roster.requests.length}</span>}
+            </button>)}
+          </nav>
+          {roster.matches.length > 0 && <span className="match-count" aria-live="polite">
+            <ArrowLeftRight size={15} aria-hidden="true" />{roster.matches.length} {roster.matches.length === 1 ? 'match' : 'matches'}
+          </span>}
         </div>
-        <div className="workspace">
-          <section className="card">
-            <nav aria-label="Roster views" className="tabs">
-              {tabs.map(({ label, Icon }) => <button key={label}
-                aria-pressed={tab === label} onClick={() => setTab(label)}><Icon size={17} />{label}</button>)}
-            </nav>
 
-            {tab === 'Roster' && <table>
-              <thead><tr><th>Shift</th><th>Assigned to</th><th>Status</th></tr></thead>
-              <tbody>{roster.shifts.map(item => <tr key={item.id}>
-                <td><strong>{day(item.date)}</strong><small>{item.time} · {item.role}</small></td>
-                <td><div className="person"><Avatar name={item.employee} />{item.employee}</div></td>
-                <td>{roster.requests.some(request => request.offeredShiftId === item.id)
-                  ? <span className="pill pending">Swap requested</span>
-                  : <span className="pill"><span className="dot" /> Scheduled</span>}</td>
-              </tr>)}</tbody>
-            </table>}
+        {tab === 'Roster' && <div className="board-view" ref={boardView} tabIndex={-1} aria-label="Weekly shift board">
+          <RosterBoard roster={roster} preview={preview} busy={busy} onRequest={openRequest} />
+          <SwapMatches roster={roster} preview={preview} busy={busy} confirmed={confirmed}
+            onConfirm={setConfirmed} onPreview={openPreview} onCancel={() => setPreviewId(null)}
+            onApply={() => change('swaps', 'POST', {
+              matchId: preview.id, revision: roster.revision, confirmed,
+            }, 'Swap applied. The roster has been updated.')} />
+        </div>}
 
-            {tab === 'Requests' && <div className="card-body">
-              {roster.requests.length === 0 && <p className="muted">Open requests will appear here.</p>}
-              {roster.requests.map(request => <div className="request" key={request.id}>
-                <Avatar name={shift(request.offeredShiftId).employee} />
-                <div><strong>{shift(request.offeredShiftId).employee} · {day(shift(request.offeredShiftId).date)}</strong>
-                  <small>Can work {request.acceptableShiftIds.map(id => day(shift(id).date)).join(' or ')}</small></div>
-                <button className="secondary" disabled={busy} onClick={() => change(
-                  `requests/${request.id}`, 'DELETE', undefined, 'Request withdrawn.',
-                )}>Withdraw</button>
-              </div>)}
-            </div>}
+        {tab === 'Requests' && <section className="detail-panel" aria-labelledby="requests-heading">
+          <h2 id="requests-heading">Open requests</h2>
+          {roster.requests.length === 0 && <p className="muted">Requests from the roster will appear here.</p>}
+          <ul className="request-list">{roster.requests.map(request => {
+            const offered = shift(request.offeredShiftId)
+            return <li className="request" key={request.id}>
+              <Avatar name={offered.employee} />
+              <div><strong>{offered.employee} · {day(offered.date)}</strong>
+                <small>Can work {request.acceptableShiftIds.map(id => day(shift(id).date)).join(' or ')}</small></div>
+              <button type="button" className="secondary" disabled={busy} onClick={() => change(
+                `requests/${request.id}`, 'DELETE', undefined, 'Request withdrawn.',
+              )}>Withdraw</button>
+            </li>
+          })}</ul>
+        </section>}
 
-            {tab === 'Swap history' && <div className="card-body">
-              {roster.history.length === 0 && <p className="muted">Applied swaps will appear here.</p>}
-              {roster.history.map(entry => <div className="history" key={entry.id}>
-                <h3>{entry.moves.length}-person swap</h3>
-                <small><time dateTime={entry.appliedAt}>{new Date(entry.appliedAt).toLocaleString()}</time></small>
-                <Moves moves={entry.moves} shifts={roster.shifts} />
-              </div>)}
-            </div>}
-          </section>
-
-          <aside className="card matches">
-            <div className="aside-heading"><span className="aside-icon"><ArrowDownUp size={19} /></span><h2>Available swaps</h2></div>
-            {matches.length ? matches.map(match => <div key={match.id} className="proposal">
-              <h3>{match.moves.length}-person swap</h3>
-              <Moves moves={match.moves} shifts={roster.shifts} />
-              <button className="secondary full" disabled={busy} onClick={() => openDialog({ ...match, revision: roster.revision })}>
-                Review swap <ChevronRight size={16} />
-              </button>
-            </div>) : <div className="empty">
-              <Clock3 size={23} />
-              <strong>No matches yet</strong>
-              <p>A match appears when everyone in a swap can work the shift they’d receive.</p>
-            </div>}
-          </aside>
-        </div>
+        {tab === 'Swap history' && <section className="detail-panel" aria-labelledby="history-heading">
+          <h2 id="history-heading">Swap history</h2>
+          {roster.history.length === 0 && <p className="muted">Applied swaps will appear here.</p>}
+          {roster.history.map(entry => <article className="history" key={entry.id}>
+            <h3>{entry.moves.length}-person swap</h3>
+            <small><time dateTime={entry.appliedAt}>{new Date(entry.appliedAt).toLocaleString()}</time></small>
+            <Moves moves={entry.moves} shifts={roster.shifts} />
+          </article>)}
+        </section>}
       </>}
     </main>
-    {dialog === 'request' && <Modal title="New swap request" onClose={() => setDialog(null)}>
-      <RequestForm shifts={roster.shifts} requests={roster.requests} busy={busy} error={error}
-        onSubmit={data => change('requests', 'POST', data, 'Swap request created.')} />
-    </Modal>}
-    {dialog && dialog !== 'request' && <Modal title="Review swap" onClose={() => setDialog(null)}>
-      <Moves moves={dialog.moves} shifts={roster.shifts} />
-      <label className="check-row confirm"><input type="checkbox" checked={confirmed}
-        onChange={event => setConfirmed(event.target.checked)} />Everyone in this swap has agreed.</label>
-      {error && <p className="error" role="alert">{error}</p>}
-      <button className="primary full" disabled={!confirmed || busy} onClick={() => change(
-        'swaps', 'POST', { matchId: dialog.id, revision: dialog.revision, confirmed }, 'Swap applied. The roster has been updated.',
-      )}>{busy ? 'Applying…' : 'Apply swap'}</button>
+
+    {requestShift !== null && <Modal title="New swap request" onClose={() => setRequestShift(null)}>
+      <RequestForm shifts={roster.shifts} requests={roster.requests} initialShift={requestShift}
+        busy={busy} error={error} onSubmit={data => change(
+          'requests', 'POST', data, 'Swap request created.',
+        )} />
     </Modal>}
   </>
 }

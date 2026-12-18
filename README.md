@@ -2,10 +2,13 @@
 
 Shift Swap Finder helps a café team exchange shifts while keeping each shift covered. Staff record the shift they can give up and the shifts they can take. The app finds valid trades among two or three employees, previews the new assignments, and records each approved swap.
 
+![Weekly roster preview showing a proposed three-person swap](docs/shift-swap-demo.jpg)
+
 ## Features
 
-- View the weekly roster and submit or withdraw swap requests.
-- Find two- and three-person swaps and preview the proposed assignments.
+- View a responsive weekly roster and offer a shift directly from the board.
+- Review or withdraw open requests from the Requests view.
+- Find two- and three-person swaps and see current and proposed assignments on the same roster.
 - Confirm agreement, apply a swap, and review its history.
 - Refresh the matches if the roster changes while a swap is under review.
 
@@ -40,9 +43,7 @@ In a second terminal from the project root, run `npm run dev` and open [http://l
 
 ## Demo
 
-![Swap history after applying a three-person swap](docs/shift-swap-demo.jpg)
-
-Create these requests using **New request**.
+Choose **Offer shift** on the roster and create these three requests.
 
 | Employee | Offers | Can work |
 | --- | --- | --- |
@@ -50,7 +51,7 @@ Create these requests using **New request**.
 | Neha | Tuesday | Monday |
 | Riya | Wednesday | Tuesday |
 
-**Available swaps** shows one three-person match. Choose **Review swap**, confirm agreement, and apply it. The roster assigns Neha to Monday, Riya to Tuesday, and Asha to Wednesday. Open **Swap history** and refresh the page to verify persistence. The seed command preserves existing data. Choose a new `MONGODB_DATABASE` and seed it to repeat the demo from scratch.
+**Available swaps** shows one three-person match. Choose **Preview on roster** to compare each current assignment with the proposed one. Confirm agreement and choose **Apply swap**. The roster assigns Neha to Monday, Riya to Tuesday, and Asha to Wednesday. Open **Swap history** and refresh the page to verify persistence. The seed command preserves existing data. Choose a new `MONGODB_DATABASE` and seed it to repeat the demo from scratch.
 
 ## Tests
 
@@ -61,6 +62,8 @@ npm run build
 ```
 
 The unit suite covers direct swaps, three-person swaps, incomplete chains, duplicate results, and client handling of JSON and HTML responses. The integration suite opens a temporary collection in MongoDB, checks validation and withdrawal, sends two simultaneous approvals, and verifies the stored assignments, open requests, and history.
+
+The browser walkthrough checks that a request opens with the correct shift selected, all three proposed moves appear on the board, approval requires confirmation, and the assigned staff and swap history persist after reloading. The board also reflows to one column at a 390 px viewport.
 
 ## Known limitations
 
@@ -74,5 +77,4 @@ I used the CodeZero VS Code extension to review the matching logic, approval saf
 | --- | --- | --- | --- |
 | Review the two- and three-person matcher in `server/matching.js` and `test/matching.test.js` | Explained how sorted assignments deduplicate matches and suggested that a particular set of requests could produce an invalid three-person swap. | Ran the exact proposed inputs against the matcher and traced the loop over the second participant's acceptable shifts. The matcher returned two valid direct swaps and zero three-person swaps. | Added the example as a regression test and verified that it passes with `npm test`. |
 | Review concurrency and failure handling in `server/app.js` and `test/api.test.js` | Traced both revision checks and identified an uncovered path where the revision is current but the requested match no longer exists. | Submitted the previously applied match ID with the current revision. The Express API returned HTTP 409 with the unavailable-match message, and the MongoDB roster, revision, and history matched the saved state. | Added the case to the MongoDB integration suite and verified it passes. |
-
 | Debug error feedback in the React request form | Identified that parsing an HTML error response as JSON exposed a parser error in the UI and lost the HTTP status. Suggested a friendly fallback that retains the status. | Set up a local test server to return an HTML HTTP 502 response. Submitted a request in the browser before and after the fix and checked that the form stayed open for retry. | The form now displays “The request failed. Please try again.” Added unit tests to verify status preservation, JSON error messages, and successful JSON responses. |
