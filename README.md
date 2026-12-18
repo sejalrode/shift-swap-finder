@@ -1,0 +1,71 @@
+# Shift Swap Finder
+
+Shift Swap Finder helps a café team exchange shifts while keeping each shift covered. Staff record the shift they can give up and the shifts they can take. The app finds valid trades among two or three employees, previews the new assignments, and records each approved swap.
+
+## Features
+
+- View the weekly roster and submit or withdraw swap requests.
+- Find two- and three-person swaps and preview the proposed assignments.
+- Confirm agreement, apply a swap, and review its history.
+- Refresh the matches if the roster changes while a swap is under review.
+
+## Stack and architecture
+
+React and Vite power the interface. Node.js and Express provide a JSON API. MongoDB stores the demo roster, including its shifts, open requests and swap history, in one versioned document. The API derives matching suggestions from the current roster. The matching function in `server/matching.js` has no database or HTTP dependencies.
+
+The matcher follows the shifts people are willing to take. It accepts a match if each person in the swap takes the next person's shift and the last person can take the first person's shift. It checks cycles of two and three and removes repeated suggestions based on the proposed assignments.
+
+The approval endpoint rechecks the match and conditionally updates the roster using the expected revision. Reassigning shifts, closing the used requests, and recording history succeed together. A conflicting approval returns HTTP 409 so the reviewer can get an updated view.
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /api/roster` | Load the roster and its current matches |
+| `POST /api/requests` | Submit an offered shift and acceptable alternatives |
+| `DELETE /api/requests/:id` | Withdraw an open request |
+| `GET /api/matches` | List matches and the roster revision used to derive them |
+| `POST /api/swaps` | Confirm and apply a match for the expected revision |
+
+## Run locally
+
+Use Node.js 22.12+ and a reachable MongoDB instance. The sample environment file expects MongoDB at `127.0.0.1:27017`. Set `MONGODB_URI` if using a different connection and keep the development API on port 4000 for the default Vite proxy.
+
+```sh
+npm ci
+cp .env.example .env
+npm run seed
+npm run server
+```
+
+In a second terminal from the project root, run `npm run dev` and open [http://localhost:5173](http://localhost:5173). To serve the built application locally, stop the development API, run `npm run build` and `npm start`, then open [http://localhost:4000](http://localhost:4000).
+
+## Demo
+
+![Swap history after applying a three-person swap](docs/shift-swap-demo.jpg)
+
+Create these requests using **New request**.
+
+| Employee | Offers | Can work |
+| --- | --- | --- |
+| Asha | Monday | Wednesday |
+| Neha | Tuesday | Monday |
+| Riya | Wednesday | Tuesday |
+
+**Available swaps** shows one three-person match. Choose **Review swap**, confirm agreement, and apply it. The roster assigns Neha to Monday, Riya to Tuesday, and Asha to Wednesday. Open **Swap history** and refresh the page to verify persistence. The seed command preserves existing data. Choose a new `MONGODB_DATABASE` and seed it to repeat the demo from scratch.
+
+## Tests
+
+```sh
+npm test
+npm run test:integration
+npm run build
+```
+
+The unit suite covers direct swaps, three-person swaps, incomplete chains, and duplicate results. The integration suite opens a temporary collection in MongoDB, checks validation and withdrawal, sends two simultaneous approvals, and verifies the stored assignments, open requests, and history.
+
+## Known limitations
+
+The prototype uses a shared local demo interface with one fictional team, one week, and one swap-eligible shift per person. The reviewer confirms that the participants agreed outside the app. Individual sign-in, participant approvals, different shift qualifications, and labor scheduling rules are outside the scope of this version.
+
+## AI development experience
+
+The Code0 extension was installed, but no development activities have been verified in the extension. Record 3–5 activities completed in the VS Code extension, including the task, what Code0 suggested, what you independently checked, and the outcome. Suggested tasks include reviewing the roster model, the matching algorithm, concurrent approval handling, and the test coverage.
