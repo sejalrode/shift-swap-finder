@@ -18,11 +18,11 @@ React and Vite power the interface. Node.js and Express provide a JSON API. Mong
 
 The matcher in `server/matching.js` finds closed exchanges based on staff preferences. The checks in `server/eligibility.js` evaluate each proposed assignment against the required role and the shifts each employee would still hold. The API returns an explanation for each blocked option. A shift ending at the exact time another begins is allowed.
 
-At approval, Express recomputes the match and coverage checks using the latest roster. A conditional MongoDB update applies the assignments, closes used requests, and saves history together. If two approvals use the same roster revision, the second receives HTTP 409.
+At approval, Express recomputes the match and coverage checks using the latest roster. A conditional MongoDB update applies the assignments, closes used requests, and saves history together. If two simultaneous approvals target the same swap, one succeeds and the other receives HTTP 409.
 
 | Method and path | Purpose |
 | --- | --- |
-| `GET /api/roster` | Load the roster, available roles, and swap options |
+| `GET /api/roster` | Load the roster, staff qualifications, and swap options |
 | `POST /api/requests` | Submit an offered shift and acceptable alternatives |
 | `DELETE /api/requests/:id` | Withdraw an open request |
 | `GET /api/matches` | List the readiness and blocking reasons for each swap option |
@@ -33,6 +33,8 @@ At approval, Express recomputes the match and coverage checks using the latest r
 Use Node.js 22.12+ and a reachable MongoDB instance. The sample environment file expects MongoDB at `127.0.0.1:27017`. Set `MONGODB_URI` if using a different connection and keep the development API on port 4000 for the default Vite proxy.
 
 ```sh
+git clone https://github.com/sejalrode/shift-swap-finder.git
+cd shift-swap-finder
 npm ci
 cp .env.example .env
 npm run seed -- --example
@@ -76,7 +78,7 @@ The prototype covers one fictional team, one week, and same-day shifts. Staff qu
 
 ## AI development experience
 
-I used the CodeZero VS Code extension to review the matching logic, approval safeguards, and client-side error handling.
+I used the Code0 VS Code extension (`frigga.code0`, displayed as CodeZero) to review the matching logic, approval safeguards, and client-side error handling.
 
 | Activity | CodeZero feedback | Independent check | Outcome |
 | --- | --- | --- | --- |

@@ -4,7 +4,8 @@ import { connectDatabase } from './roster.js'
 
 const { client, database } = await connectDatabase()
 const port = Number(process.env.PORT ?? 4000)
-const staticDir = process.env.NODE_ENV === 'production'
+const serveClient = process.argv.includes('--serve-client') || process.env.NODE_ENV === 'production'
+const staticDir = serveClient
   ? fileURLToPath(new URL('../dist/', import.meta.url))
   : undefined
 
