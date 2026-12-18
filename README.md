@@ -1,12 +1,8 @@
 # Shift Swap Finder
 
-Shift Swap Finder helps the team at **The Cozy Cup**, a fictional café, exchange shifts while keeping each shift covered. Staff record the shift they can give up and the shifts they can take. The app finds valid trades among two or three employees, previews the new assignments, and records each approved swap.
+Shift Swap Finder helps the team at **The Cozy Cup**, a fictional café, exchange shifts while keeping every shift covered. It can find a three-person exchange when no two employees can trade directly.
 
-## 60-second walkthrough
-
-See the third request complete a swap that the first two requests alone couldn’t make. The walkthrough shows the proposed roster, approval, and the saved history after a refresh.
-
-![Captioned walkthrough of a three-person shift swap, from the third request through approval and saved history](docs/shift-swap-walkthrough.gif)
+![Weekly roster preview showing the current and proposed assignees for a three-person swap](docs/shift-swap-demo.jpg)
 
 ## Features
 
@@ -47,17 +43,22 @@ In a second terminal from the project root, run `npm run dev` and open [http://l
 
 ## Try the demo
 
-[View the roster preview screenshot](docs/shift-swap-demo.jpg).
+Start with a fresh seeded roster and create the three requests below. Use **Offer shift** on the relevant day, tick the day the employee can work, and choose **Create request**.
 
-Choose **Offer shift** on the roster and create these three requests.
-
-| Employee | Offers | Can work |
+| Employee | Shift to offer | Shift they can work |
 | --- | --- | --- |
-| Asha | Monday | Wednesday |
-| Neha | Tuesday | Monday |
-| Riya | Wednesday | Tuesday |
+| Asha | Monday, Jan 11 | Wednesday, Jan 13 |
+| Neha | Tuesday, Jan 12 | Monday, Jan 11 |
+| Riya | Wednesday, Jan 13 | Tuesday, Jan 12 |
 
-**Available swaps** shows one three-person match. Choose **Preview on roster** to compare each current assignment with the proposed one. Confirm agreement and choose **Apply swap**. The roster assigns Neha to Monday, Riya to Tuesday, and Asha to Wednesday. Open **Swap history** and refresh the page to verify persistence. The seed command preserves existing data. Choose a new `MONGODB_DATABASE` and seed it to repeat the demo from scratch.
+1. **Find the match.** After the first two requests, **Available swaps** shows **No matches yet**. Riya’s request completes the exchange and produces one three-person match.
+2. **Review the changes.** Choose **Preview on roster**. The proposed assignments are **Neha on Monday**, **Riya on Tuesday**, and **Asha on Wednesday**.
+3. **Apply the swap.** Tick **Everyone in this swap has agreed**, then choose **Apply swap**. The roster updates and the three requests are cleared.
+4. **Verify it was saved.** Refresh the page and open **Swap history**. The completed three-person swap should still appear, and the roster should show the updated assignments.
+
+![Swap history after reloading the app, showing the completed three-person exchange](docs/shift-swap-history.jpg)
+
+To repeat the demo with the original assignments, select a new `MONGODB_DATABASE` and run `npm run seed`.
 
 ## Tests
 
